@@ -1,0 +1,9 @@
+paho-mqtt==2.1.0
+smbus2==0.5.0
+opencv-python-headless==4.11.0.86
+rapidocr-onnxruntime==1.4.4
+Pillow==11.1.0
+python-dotenv==1.0.1
+# On Raspberry Pi 5, also install system packages:
+#   sudo apt install -y python3-picamera2 python3-libgpiod i2c-tools
+#   pip install adafruit-circuitpython-dht
