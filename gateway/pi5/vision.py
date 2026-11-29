@@ -36,6 +36,20 @@ class LockerVisionPipeline:
             )
             self.picam2.configure(cfg)
             self.picam2.start()
+            try:
+                from libcamera import controls
+
+                # Pi Camera 3 (imx708) has motorized autofocus — enable Continuous Macro focus!
+                self.picam2.set_controls(
+                    {
+                        "AfMode": controls.AfModeEnum.Continuous,
+                        "AfRange": controls.AfRangeEnum.Macro,
+                        "AfSpeed": controls.AfSpeedEnum.Fast,
+                    }
+                )
+                logger.info("Pi Camera 3 Continuous Macro Autofocus enabled")
+            except Exception as af_exc:
+                logger.warning("Could not enable Pi Camera 3 autofocus controls: %s", af_exc)
             time.sleep(0.5)
             logger.info("Pi Camera 3 initialized via Picamera2 (%dx%d)", CAMERA_WIDTH, CAMERA_HEIGHT)
             return
@@ -62,8 +76,8 @@ class LockerVisionPipeline:
 
     def capture_frame(self) -> Optional[np.ndarray]:
         if self.picam2 is not None:
-            rgb = self.picam2.capture_array()
-            return cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
+            # Picamera2 "RGB888" is already in BGR byte order (native OpenCV format)
+            return self.picam2.capture_array()
         if self.cap is not None and self.cap.isOpened():
             ok, frame = self.cap.read()
             return frame if ok else None

@@ -6,6 +6,7 @@ Raspberry Pi 5 Sensor Drivers (Sheet 2 of Smart Locker Wiring):
 
 import logging
 import math
+from pathlib import Path
 from typing import Optional
 
 from config import DHT11_GPIO_BCM, I2C_BUS, MPU6050_ADDR, TAMPER_VIBRATION_G
@@ -70,9 +71,13 @@ class MPU6050I2C:
             gz = self._read_word_2c(self.REG_GYRO_XOUT_H + 4) / 131.0
 
             # Subtract 1g gravity magnitude to estimate dynamic vibration/shock
+            # Also detect smooth lifting/tilting via gyroscope angular velocity (> 35 deg/s)
             total_g = math.sqrt(ax * ax + ay * ay + az * az)
             vibration_g = abs(total_g - 1.0)
-            tamper = vibration_g >= TAMPER_VIBRATION_G
+            gyro_dps = math.sqrt(gx * gx + gy * gy + gz * gz)
+            tamper = (vibration_g >= TAMPER_VIBRATION_G) or (gyro_dps >= 35.0)
+            if tamper and vibration_g < TAMPER_VIBRATION_G:
+                vibration_g = max(vibration_g, round(TAMPER_VIBRATION_G + gyro_dps / 200.0, 3))
 
             return {
                 "accel_x": round(ax, 3),
@@ -99,28 +104,61 @@ class MPU6050I2C:
 
 
 class DHT11Reader:
-    """DHT11 temperature & humidity reader on BCM GPIO4 (Physical Pin 7)."""
+    """
+    DHT11 temperature & humidity reader on BCM GPIO4 (Physical Pin 7).
+    Prefers Linux Kernel IIO driver (/sys/bus/iio/devices/iio:device*/in_temp_input)
+    when `dtoverlay=dht11,gpiopin=4` is active (hardware-timed, 100% reliable on Pi 5),
+    and falls back to adafruit_dht if IIO is unavailable.
+    """
 
     def __init__(self, bcm_pin: int = DHT11_GPIO_BCM) -> None:
         self.bcm_pin = bcm_pin
         self.device = None
+        self.iio_dir: Optional[Path] = None
         self.last_temp: float = 26.0
         self.last_humid: float = 55.0
         self._init_sensor()
 
+    def _find_iio_dht(self) -> Optional[Path]:
+        base = Path("/sys/bus/iio/devices")
+        if not base.exists():
+            return None
+        for dev in sorted(base.glob("iio:device*")):
+            if (dev / "in_temp_input").exists() and (dev / "in_humidityrelative_input").exists():
+                return dev
+        return None
+
     def _init_sensor(self) -> None:
+        self.iio_dir = self._find_iio_dht()
+        if self.iio_dir is not None:
+            logger.info("DHT11 initialized via Linux Kernel IIO driver (%s)", self.iio_dir)
+            return
+
         try:
             import adafruit_dht
             import board
 
             pin_obj = getattr(board, f"D{self.bcm_pin}")
             self.device = adafruit_dht.DHT11(pin_obj, use_pulseio=False)
-            logger.info("DHT11 initialized on GPIO%d", self.bcm_pin)
+            logger.info("DHT11 initialized via adafruit_dht on GPIO%d", self.bcm_pin)
         except Exception as exc:
             logger.warning("DHT11 init failed (will return last/default values): %s", exc)
             self.device = None
 
     def read(self) -> tuple[float, float]:
+        if self.iio_dir is not None:
+            try:
+                t_raw = int((self.iio_dir / "in_temp_input").read_text().strip())
+                h_raw = int((self.iio_dir / "in_humidityrelative_input").read_text().strip())
+                self.last_temp = t_raw / 1000.0
+                self.last_humid = h_raw / 1000.0
+            except OSError:
+                # Transient kernel DHT11 read timeout; keep last valid reading
+                pass
+            except Exception as exc:
+                logger.warning("DHT11 IIO read error: %s", exc)
+            return round(self.last_temp, 1), round(self.last_humid, 1)
+
         if self.device is None:
             return self.last_temp, self.last_humid
         try:
@@ -130,7 +168,6 @@ class DHT11Reader:
                 self.last_temp = float(temp)
                 self.last_humid = float(humid)
         except RuntimeError:
-            # DHT11 occasionally throws transient checksum errors; keep last valid reading
             pass
         except Exception as exc:
             logger.warning("DHT11 unexpected error: %s", exc)

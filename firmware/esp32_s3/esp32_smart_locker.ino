@@ -25,8 +25,8 @@
 
 // ===================== USER CONFIGURATION =====================
 const char* WIFI_SSID     = "Yoodtrick";           // Change to your WiFi / Hotspot SSID
-const char* WIFI_PASS     = "YOUR_WIFI_PASSWORD";  // Change to your WiFi password
-const char* MQTT_HOST     = "YOUR_AWS_EC2_IP";     // Public IP of AWS EC2 running Mosquitto
+const char* WIFI_PASS     = "yicktood";  // Change to your WiFi password
+const char* MQTT_HOST     = "52.77.215.163";     // Public IP of AWS EC2 running Mosquitto
 const int   MQTT_PORT     = 1883;
 const char* DEVICE_ID     = "esp32-locker-01";
 
@@ -49,6 +49,8 @@ constexpr int   SERVO_UNLOCK_ANGLE     = 90;    // Adjust to match physical latc
 constexpr float PARCEL_DISTANCE_CM     = 25.0;  // Distance < 25 cm means parcel is inside locker
 constexpr bool  REED_CLOSED_IS_LOW     = true;  // KY-021 pulls S LOW when magnet is near
 constexpr bool  RELAY_ACTIVE_LOW       = false; // Flip to true if your SRD-05VDC module is active-LOW
+constexpr bool  BUZZER_ACTIVE_LOW      = false;  // Most 3-pin buzzer modules are Active-LOW (HIGH = silent)
+constexpr bool  BUZZER_IS_ACTIVE_TYPE  = false; // Set true if it's an Active Buzzer (DC on/off instead of tone())
 constexpr unsigned long TELEMETRY_MS   = 2000;  // Publish sensor telemetry every 2 seconds
 
 // ===================== GLOBALS ================================
@@ -77,31 +79,45 @@ void setRelayLed(bool on) {
   Serial.printf("[ACTUATOR] Relay 5V LED -> %s\n", on ? "ON" : "OFF");
 }
 
+void silenceBuzzer() {
+  noTone(PIN_BUZZER);
+  pinMode(PIN_BUZZER, OUTPUT);
+  digitalWrite(PIN_BUZZER, BUZZER_ACTIVE_LOW ? HIGH : LOW);
+}
+
+void beepOnce(unsigned int freq, unsigned long durationMs) {
+  if (BUZZER_IS_ACTIVE_TYPE) {
+    digitalWrite(PIN_BUZZER, BUZZER_ACTIVE_LOW ? LOW : HIGH);
+    delay(durationMs);
+    silenceBuzzer();
+  } else {
+    tone(PIN_BUZZER, freq, durationMs);
+    delay(durationMs + 20);
+    silenceBuzzer();
+  }
+}
+
 void playBuzzer(const char* pattern) {
   if (strcmp(pattern, "off") == 0) {
-    noTone(PIN_BUZZER);
+    silenceBuzzer();
     return;
   }
   if (strcmp(pattern, "success") == 0) {
-    tone(PIN_BUZZER, 1800, 120);
-    delay(150);
-    tone(PIN_BUZZER, 2400, 180);
-    delay(200);
-    noTone(PIN_BUZZER);
+    beepOnce(1800, 120);
+    delay(40);
+    beepOnce(2400, 180);
   } else if (strcmp(pattern, "warn") == 0) {
     for (int i = 0; i < 2; i++) {
-      tone(PIN_BUZZER, 1200, 150);
-      delay(220);
+      beepOnce(1200, 150);
+      delay(100);
     }
-    noTone(PIN_BUZZER);
   } else if (strcmp(pattern, "alarm") == 0) {
     for (int i = 0; i < 4; i++) {
-      tone(PIN_BUZZER, 2800, 150);
-      delay(180);
-      tone(PIN_BUZZER, 1600, 150);
-      delay(180);
+      beepOnce(2800, 150);
+      delay(50);
+      beepOnce(1600, 150);
+      delay(50);
     }
-    noTone(PIN_BUZZER);
   }
 }
 
@@ -236,7 +252,7 @@ void setup() {
   pinMode(PIN_REED, INPUT_PULLUP);
   pinMode(PIN_LDR_DO, INPUT);
   pinMode(PIN_RELAY_LED, OUTPUT);
-  pinMode(PIN_BUZZER, OUTPUT);
+  silenceBuzzer(); // Silence immediately on boot (Active-LOW safe)
 
   analogReadResolution(12);
 

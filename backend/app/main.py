@@ -4,13 +4,14 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 
 from .config import settings
 from .influx_client import influx_store
-from .models import ActuatorCommand, AuthorizedCodeRequest, SystemStateSnapshot
+from .line_service import line_service
+from .models import ActuatorCommand, AuthorizedCodeRequest, OTPModeRequest, SystemStateSnapshot
 from .mqtt_worker import controller
 
 logging.basicConfig(
@@ -119,6 +120,54 @@ def add_authorized_code(req: AuthorizedCodeRequest) -> dict[str, Any]:
 def remove_authorized_code(code: str) -> dict[str, Any]:
     controller.authorized_codes.discard(code.strip().upper())
     return {"authorized_codes": sorted(controller.authorized_codes)}
+
+
+@app.post("/api/otp/generate")
+def generate_otp() -> dict[str, Any]:
+    state = controller.generate_hand_otp(parcel_info="Manual OTP Request")
+    return state.model_dump()
+
+
+@app.post("/api/otp/clear")
+def clear_otp(cancel: bool = False) -> dict[str, Any]:
+    state = controller.clear_hand_otp(cancel=cancel)
+    return state.model_dump()
+
+
+@app.post("/api/otp/mode")
+def set_otp_mode(req: OTPModeRequest) -> dict[str, Any]:
+    state = controller.set_otp_mode(req.mode)
+    return state.model_dump()
+
+
+@app.post("/api/line/test")
+def test_line_oa() -> dict[str, Any]:
+    ok, detail = line_service.push_text(f"🤖 {settings.project_name} LINE OA เชื่อมต่อสำเร็จแล้วครับ! พร้อมรับรหัสภาษามือและแจ้งเตือนแบบ Real-time")
+    return {"ok": ok, "detail": detail}
+
+
+@app.post("/api/line/webhook")
+async def line_webhook(request: Request) -> dict[str, Any]:
+    body = await request.body()
+    signature = request.headers.get("x-line-signature", "")
+    if not line_service.verify_signature(body, signature):
+        raise HTTPException(status_code=403, detail="Invalid LINE signature")
+
+    payload = await request.json()
+    for event in payload.get("events", []):
+        source = event.get("source", {})
+        user_id = source.get("userId")
+        if user_id:
+            line_service.remember_user_id(user_id)
+
+        if event.get("type") == "message" and event.get("message", {}).get("type") == "text":
+            user_text = event["message"].get("text", "")
+            reply_token = event.get("replyToken")
+            reply_msg = controller.handle_line_user_message(user_text)
+            if reply_token:
+                line_service.reply_text(reply_token, reply_msg)
+
+    return {"status": "ok"}
 
 
 @app.get("/api/snapshots/{filename}")

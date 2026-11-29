@@ -2,6 +2,55 @@
 @tailwind components;
 @tailwind utilities;
 
-body {
-  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+/* Layout: industrial control console. Off-white canvas, 1px hairline modules, black hero panels, orange only for live/active state. */
+:root {
+  --burnt: #D9641E;      /* primary accent */
+  --flame: #ED7D27;      /* vibrant accent */
+  --sand: #ECE2D2;       /* highlight surface */
+  --canvas: #F7F7F7;     /* page */
+  --graphite: #41423A;   /* secondary text / muted surface */
+  --ink: #141414;        /* headers, dark cards */
+  --line: #DCDAD3;       /* 1px rules, warm grey biased to sand */
+  --paper: #FFFFFF;      /* module surface */
+  --font-display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  color-scheme: light;
 }
+html, body { background: var(--canvas); color: var(--ink); }
+body { font-family: var(--font-body); -webkit-font-smoothing: antialiased; }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.display { font-family: var(--font-display); }
+.wrap { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.label { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--graphite); }
+.module { background: var(--paper); border: 1px solid var(--line); border-radius: 6px; }
+.btn { font-family: var(--font-mono); font-size: 12px; letter-spacing: .04em; text-transform: uppercase; border: 1px solid var(--ink); border-radius: 4px; padding: 9px 12px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: background .15s, color .15s, transform .06s; cursor: pointer; user-select: none; background: var(--paper); color: var(--ink); }
+.btn:hover { background: var(--sand); }
+.btn:active { transform: translateY(1px); }
+.btn:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid var(--flame); outline-offset: 2px; }
+.btn-primary { background: var(--flame); border-color: var(--flame); color: var(--ink); }
+.btn-primary:hover { background: var(--burnt); border-color: var(--burnt); color: var(--paper); }
+.btn-dark { background: var(--ink); color: var(--canvas); }
+.btn-dark:hover { background: var(--graphite); }
+.btn[disabled] { opacity: .4; cursor: not-allowed; }
+.dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex: none; }
+.dot-live { background: var(--flame); box-shadow: 0 0 0 0 rgba(237,125,39,.6); animation: pulse 1.8s infinite; }
+.dot-off { background: transparent; border: 1.5px solid var(--graphite); }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(237,125,39,.55); } 70% { box-shadow: 0 0 0 7px rgba(237,125,39,0); } 100% { box-shadow: 0 0 0 0 rgba(237,125,39,0); } }
+.flash { animation: flash .6s ease-out; }
+@keyframes flash { from { background: var(--sand); } to { background: transparent; } }
+.blink { animation: blink 1s steps(2, start) infinite; }
+@keyframes blink { to { visibility: hidden; } }
+input[type=range].servo { -webkit-appearance: none; appearance: none; width: 100%; height: 28px; background: transparent; }
+input[type=range].servo::-webkit-slider-runnable-track { height: 4px; background: linear-gradient(to right, var(--flame) 0 var(--pct), var(--line) var(--pct) 100%); border-radius: 2px; }
+input[type=range].servo::-moz-range-track { height: 4px; background: var(--line); border-radius: 2px; }
+input[type=range].servo::-moz-range-progress { height: 4px; background: var(--flame); border-radius: 2px; }
+input[type=range].servo::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-top: -7px; background: var(--ink); border: 3px solid var(--canvas); border-radius: 50%; box-shadow: 0 0 0 1px var(--ink); cursor: grab; }
+input[type=range].servo::-moz-range-thumb { width: 14px; height: 14px; background: var(--ink); border: 3px solid var(--canvas); border-radius: 50%; box-shadow: 0 0 0 1px var(--ink); cursor: grab; }
+.recharts-cartesian-axis-tick-value { font-family: var(--font-mono); font-size: 10px; fill: var(--graphite); }
+.recharts-tooltip-wrapper .recharts-default-tooltip { font-family: var(--font-mono); font-size: 11px; border-radius: 4px !important; border: 1px solid var(--ink) !important; }
+.scroll-y { overflow-y: auto; scrollbar-width: thin; }
+.tick-bg { background-image: repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px 10%); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 40; background: var(--ink); }
+#boot { font-family: var(--font-mono); font-size: 12px; color: var(--graphite); padding: 40px 16px; text-align: center; letter-spacing: .1em; text-transform: uppercase; }
+@media (prefers-reduced-motion: reduce) { .dot-live, .flash, .blink { animation: none; } }

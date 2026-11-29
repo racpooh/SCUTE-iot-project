@@ -15,6 +15,7 @@ class ESP32SensorPayload(BaseModel):
     ldr_raw: int = 0
     light_pct: float = 0.0
     lock_state: Literal["locked", "unlocked"] = "locked"
+    servo_angle: int = 0
     led_on: bool = False
     timestamp: str = Field(default_factory=utc_now_iso)
 
@@ -48,7 +49,7 @@ class VisionEventPayload(BaseModel):
 
 class AIParcelAnalysis(BaseModel):
     provider: str = "gemini"
-    model: str = "gemini-2.5-flash"
+    model: str = "gemini-3.8-flash"
     tracking_id: Optional[str] = None
     courier: Optional[str] = None
     recipient: Optional[str] = None
@@ -77,8 +78,26 @@ class ProcessedVisionEvent(BaseModel):
 
 class ActuatorCommand(BaseModel):
     servo: Optional[Literal["lock", "unlock"]] = None
+    servo_angle: Optional[int] = Field(default=None, ge=0, le=180)
     led: Optional[bool] = None
-    buzzer: Optional[Literal["off", "success", "warn", "alarm"]] = None
+    buzzer: Optional[
+        Literal[
+            "off",
+            "success",
+            "warn",
+            "alarm",
+            "digit_0",
+            "digit_1",
+            "digit_2",
+            "digit_3",
+            "digit_4",
+            "digit_5",
+            "digit_6",
+            "digit_7",
+            "digit_8",
+            "digit_9",
+        ]
+    ] = None
     reason: str = "manual"
     source: str = "dashboard"
     timestamp: str = Field(default_factory=utc_now_iso)
@@ -99,15 +118,52 @@ class AuthorizedCodeRequest(BaseModel):
     code: str
 
 
+class OTPModeRequest(BaseModel):
+    mode: Literal["naruto", "pin4"]
+
+
+class HandGesturePayload(BaseModel):
+    device_id: str = "pi5-camera-01"
+    mode: Literal["naruto", "pin4"] = "pin4"
+    digit: Optional[int] = Field(default=None, ge=0, le=9)
+    sign: Optional[str] = None
+    emoji: Optional[str] = None
+    sign_index: Optional[int] = Field(default=None, ge=0, le=11)
+    confidence: float = 0.0
+    fingers: list[int] = Field(default_factory=list)
+    fps: float = 0.0
+    timestamp: str = Field(default_factory=utc_now_iso)
+
+
+class HandOTPState(BaseModel):
+    active: bool = False
+    mode: Literal["naruto", "pin4"] = "naruto"
+    required_length: int = 3
+    code: Optional[str] = None
+    code_items: list[dict[str, str]] = Field(default_factory=list)
+    entered_digits: str = ""
+    entered_items: list[dict[str, str]] = Field(default_factory=list)
+    status: Literal["idle", "waiting", "verified", "expired", "wrong"] = "idle"
+    expires_at: Optional[float] = None
+    remaining_sec: int = 0
+    last_detected_digit: Optional[int] = None
+    last_detected_sign: Optional[str] = None
+    last_detected_emoji: Optional[str] = None
+    line_sent: bool = False
+    parcel_info: str = ""
+
+
 class SystemStateSnapshot(BaseModel):
     esp32: Optional[ESP32SensorPayload] = None
     pi5: Optional[Pi5SensorPayload] = None
     latest_vision: Optional[ProcessedVisionEvent] = None
+    hand_otp: HandOTPState
     active_thresholds: dict[str, Any]
     authorized_codes: list[str]
     mqtt_connected: bool
     influx_connected: bool
     gemini_configured: bool
+    line_configured: bool
     topic_stats: dict[str, int]
     recent_alerts: list[AlertEvent]
     recent_visions: list[ProcessedVisionEvent]

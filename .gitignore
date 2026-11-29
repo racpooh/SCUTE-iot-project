@@ -6,6 +6,12 @@ __pycache__/
 venv/
 node_modules/
 frontend/dist/
+firmware/esp32_s3/.pio/
 backend/data/snapshots/*.jpg
 evaluation/output/
 .DS_Store
+*.task
+backups/
+experiments/naruto_signs/v1_backup/
+*_v1_backup*
+*.joblib

@@ -1,0 +1,53 @@
+=== LOADING DATASETS (one file = one person) ===
+  + naruto_landmarks_01.npz: 960 samples, 2 hands visible in 36% of frames
+  + naruto_landmarks_02.npz: 960 samples, 2 hands visible in 57% of frames
+  + naruto_landmarks_03.npz: 960 samples, 2 hands visible in 66% of frames
+
+=== LEAVE-ONE-PERSON-OUT (features v2, 3-MLP ensemble, alpha=0.01) ===
+  unseen person 1:  91.25%   (2-hand frames  99.1%, 1-hand frames  86.9%)
+  unseen person 2:  81.04%   (2-hand frames  90.2%, 1-hand frames  68.7%)
+  unseen person 3:  87.19%   (2-hand frames  95.4%, 1-hand frames  71.0%)
+  --> Mean cross-person accuracy: 86.49%
+
+  Per-sign cross-person accuracy:
+    DRAGON     99.6%
+    TIGER      58.8%
+    DOG        96.7%
+    RAT       100.0%
+    RAM        83.3%
+    HORSE     100.0%
+    MONKEY     92.9%
+    BIRD       93.3%
+    OX         66.7%
+    SERPENT    84.2%
+    HARE       79.2%
+    BOAR       83.3%
+
+  Confusion matrix over all 3 held-out people (rows=true, cols=pred):
+           DRA  TIG  DOG  RAT  RAM  HOR  MON  BIR   OX  SER  HAR  BOA
+    DRAGON   239    0    0    0    0    0    1    0    0    0    0    0
+    TIGER      0  141    0    4   70    0    0    0    0   25    0    0
+    DOG        0    0  232    0    0    0    3    0    3    0    2    0
+    RAT        0    0    0  240    0    0    0    0    0    0    0    0
+    RAM        0   22    0    0  200    0    0    5   13    0    0    0
+    HORSE      0    0    0    0    0  240    0    0    0    0    0    0
+    MONKEY     0    0    0    0    0    0  223    0   16    0    1    0
+    BIRD       0    1    0    0    5    0    9  224    1    0    0    0
+    OX        10    0   21    0    0    0   33    2  160   14    0    0
+    SERPENT    0    0    0   13    0    0    0   25    0  202    0    0
+    HARE       0    0   36    0    0    0   14    0    0    0  190    0
+    BOAR       0    0   32    0    0    0    0    0    0    0    8  200
+
+  Fitted softmax temperature on unseen-person predictions: T = 2.60
+  Live gating trade-off on unseen people (frame level, before smoothing):
+    p1>=0.5 & p1-p2>=0.0: accepts  89.0% of frames,  90.9% correct
+    p1>=0.6 & p1-p2>=0.2: accepts  81.6% of frames,  93.9% correct
+    p1>=0.7 & p1-p2>=0.3: accepts  73.1% of frames,  96.1% correct
+    p1>=0.8 & p1-p2>=0.4: accepts  59.2% of frames,  97.1% correct
+    p1>=0.9 & p1-p2>=0.6: accepts  42.8% of frames,  98.1% correct
+
+=== FINAL MODEL: training 3 MLPs on all 3 people ===
+  backed up previous weights -> naruto_mlp_weights_v1_backup.npz
+  NumPy runtime agrees with sklearn on 100.00% of samples
+  naruto_mlp_weights.npz: 299.0 KB, 0.208 ms/frame here (features + ensemble)
+Done in 61s. Copy naruto_mlp_weights.npz to gateway/pi5/.

@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Locker — Demo Shipping Labels (QR + OCR + Gemini AI)</title>
+  <style>
+    body {
+      font-family: Arial, Helvetica, sans-serif;
+      background: #f1f5f9;
+      margin: 0;
+      padding: 24px;
+      color: #0f172a;
+    }
+    h1 { text-align: center; margin-bottom: 8px; }
+    p.hint { text-align: center; color: #475569; margin-bottom: 24px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+      gap: 24px;
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+    .label {
+      background: #ffffff;
+      border: 4px solid #0f172a;
+      border-radius: 8px;
+      padding: 20px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 3px solid #0f172a;
+      padding-bottom: 10px;
+      margin-bottom: 14px;
+    }
+    .courier {
+      font-size: 26px;
+      font-weight: 900;
+      letter-spacing: 1px;
+    }
+    .badge {
+      padding: 6px 12px;
+      font-size: 16px;
+      font-weight: 900;
+      border: 3px solid #0f172a;
+      border-radius: 4px;
+    }
+    .fragile { background: #fef08a; color: #991b1b; border-color: #991b1b; }
+    .perishable { background: #cffafe; color: #155e75; border-color: #155e75; }
+    .unauth { background: #fee2e2; color: #991b1b; border-color: #991b1b; }
+    .body {
+      display: flex;
+      gap: 16px;
+      align-items: center;
+    }
+    .info { flex: 1; }
+    .tracking {
+      font-family: "Courier New", monospace;
+      font-size: 24px;
+      font-weight: 900;
+      margin: 6px 0 12px;
+      letter-spacing: 1px;
+    }
+    .meta {
+      font-size: 16px;
+      line-height: 1.5;
+      font-weight: 600;
+    }
+    .qr img {
+      width: 150px;
+      height: 150px;
+      display: block;
+    }
+    @media print {
+      body { background: #fff; padding: 0; }
+      p.hint, h1 { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <h1>Smart Locker Demo Shipping Labels (2110575)</h1>
+  <p class="hint">Open on phone/screen or print (Cmd+P) and hold 15–25 cm in front of Pi Camera 3 to test QR + RapidOCR + Gemini Vision AI.</p>
+
+  <div class="grid">
+    <!-- Label 1: Authorized + FRAGILE -->
+    <div class="label">
+      <div class="header">
+        <div class="courier">KERRY EXPRESS</div>
+        <div class="badge fragile">FRAGILE</div>
+      </div>
+      <div class="body">
+        <div class="info">
+          <div style="font-size:13px;color:#475569;font-weight:700;">TRACKING NUMBER</div>
+          <div class="tracking">SLK-2026-0001</div>
+          <div class="meta">
+            TO: SOMCHAI JAIDEE<br/>
+            LOCKER: CHULA ENG-3<br/>
+            HANDLE WITH CARE - GLASS
+          </div>
+        </div>
+        <div class="qr">
+          <img src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=SLK-2026-0001" alt="SLK-2026-0001" />
+        </div>
+      </div>
+    </div>
+
+    <!-- Label 2: Authorized + PERISHABLE -->
+    <div class="label">
+      <div class="header">
+        <div class="courier">FLASH EXPRESS</div>
+        <div class="badge perishable">PERISHABLE</div>
+      </div>
+      <div class="body">
+        <div class="info">
+          <div style="font-size:13px;color:#475569;font-weight:700;">TRACKING NUMBER</div>
+          <div class="tracking">SLK-2026-0002</div>
+          <div class="meta">
+            TO: KRITTAPAT R.<br/>
+            LOCKER: CHULA ENG-3<br/>
+            FRESH FOOD - KEEP COLD
+          </div>
+        </div>
+        <div class="qr">
+          <img src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=SLK-2026-0002" alt="SLK-2026-0002" />
+        </div>
+      </div>
+    </div>
+
+    <!-- Label 3: Unauthorized (Alarm Test) -->
+    <div class="label">
+      <div class="header">
+        <div class="courier">UNKNOWN COURIER</div>
+        <div class="badge unauth">UNREGISTERED</div>
+      </div>
+      <div class="body">
+        <div class="info">
+          <div style="font-size:13px;color:#475569;font-weight:700;">TRACKING NUMBER</div>
+          <div class="tracking">UNKNOWN-9999</div>
+          <div class="meta">
+            TO: WRONG ADDRESS<br/>
+            STATUS: NOT AUTHORIZED<br/>
+            SHOULD TRIGGER ALARM
+          </div>
+        </div>
+        <div class="qr">
+          <img src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=UNKNOWN-9999" alt="UNKNOWN-9999" />
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

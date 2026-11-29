@@ -142,5 +142,57 @@ class GeminiAIService:
             fb.summary = f"{fb.summary} (Gemini error: {type(exc).__name__})"
             return fb
 
+    def chat_with_locker(self, user_message: str, state_summary: dict) -> str:
+        """Natural Thai conversational response about SCUTE's live status powered by Gemini 3.8."""
+        name = settings.project_name
+        esp = state_summary.get("esp32") or {}
+        pi5 = state_summary.get("pi5") or {}
+        otp = state_summary.get("hand_otp") or {}
+
+        lock_th = "ปิดล็อกอยู่" if esp.get("lock_state") == "locked" else "เปิดอยู่"
+        door_th = "ปิดสนิท" if not esp.get("door_open", True) else "เปิดอยู่"
+        parcel_th = (
+            f"มีของอยู่ในกล่อง (ระยะ {esp.get('distance_cm', 0):.1f} cm)"
+            if esp.get("distance_cm", 99) < settings.parcel_distance_threshold_cm
+            else f"ยังว่างอยู่ (ระยะ {esp.get('distance_cm', 99):.1f} cm)"
+        )
+
+        fallback_reply = (
+            f"ตอนนี้ {name} กำลัง{lock_th}ครับ (ฝาตู้{door_th}, แสงในตู้ {esp.get('light_pct', 0):.0f}%) "
+            f"ภายในกล่อง{parcel_th} อุณหภูมิ {pi5.get('temp_c', 0):.1f}°C ความชื้น {pi5.get('humidity_pct', 0):.0f}% "
+            f"แรงสั่น {pi5.get('vibration_g', 0):.2f}g\n"
+            f"ถ้ามีของที่ต้องการเก็บสามารถใส่แล้วพิมพ์ '{name} ปิด' เพื่อล็อก หรือพิมพ์ 'ขอรหัส' เพื่อรับรหัสภาษามือ 4 หลักได้เลยครับ"
+        )
+
+        if not self.is_configured:
+            return fallback_reply
+
+        prompt = (
+            f"คุณคือผู้ช่วยอัจฉริยะประจำกล่องเก็บของอัจฉริยะชื่อ '{name}' บน LINE OA\n"
+            f"ตอบคำถามผู้ใช้ด้วยภาษาไทยที่เป็นธรรมชาติ สุภาพ เป็นกันเอง กระชับ (2-4 ประโยค ไม่ต้องใช้ markdown ซับซ้อน)\n"
+            f"ข้อมูลเซ็นเซอร์แบบ Real-time ของ {name} ตอนนี้:\n"
+            f"- สถานะล็อก Servo (MG90S): {esp.get('lock_state', 'unknown')} (มุม {esp.get('servo_angle', 0)}°; 0°=ปิด, {settings.servo_unlock_angle}°=เปิด)\n"
+            f"- สถานะฝาตู้ (Reed Switch KY-021): {'เปิด' if esp.get('door_open') else 'ปิด'}\n"
+            f"- แสงภายในตู้ (LDR): {esp.get('light_pct', 0):.1f}% (ปิดสนิทเมื่อ < {settings.light_closed_threshold_pct}%)\n"
+            f"- ระยะอัลตราโซนิก (HC-SR04): {esp.get('distance_cm', 99):.1f} cm ({parcel_th})\n"
+            f"- อุณหภูมิ/ความชื้น (DHT11): {pi5.get('temp_c', 0):.1f}°C / {pi5.get('humidity_pct', 0):.0f}%\n"
+            f"- แรงสั่นสะเทือน (MPU6050): {pi5.get('vibration_g', 0):.3f}g (เกณฑ์เตือน {settings.vibration_threshold_g}g)\n"
+            f"- สถานะ Hand OTP: {otp.get('status', 'idle')}\n"
+            f"คำสั่งที่ผู้ใช้พิมพ์ได้: '{name} ปิด' (สั่งล็อก Servo 0° ทันที), 'ขอรหัส' (สุ่มรหัสภาษามือ 4 หลัก ใช้ได้ 5 นาที)\n\n"
+            f"คำถามจากผู้ใช้: {user_message}"
+        )
+
+        try:
+            client = self._get_client()
+            response = client.models.generate_content(
+                model=settings.gemini_model,
+                contents=prompt,
+            )
+            text = (response.text or "").strip()
+            return text if text else fallback_reply
+        except Exception as exc:
+            logger.warning("Gemini chat_with_locker failed, using fallback: %s", exc)
+            return fallback_reply
+
 
 ai_service = GeminiAIService()
